@@ -62,8 +62,8 @@ def make_center() -> None:
 
 
 
-def make_stem_and_leaves():
-    """Genera el tallo y dos hojas con superficie y nervaduras."""
+def make_stem_and_leaves() -> None:
+    """Genera un tallo curvo y dos hojas con superficie paramétrica."""
 
     # =========================================
     # 1. GENERAR EL TALLO
@@ -95,62 +95,94 @@ def make_stem_and_leaves():
 
     attachment_y = 0.72
 
-    # Posición central del tallo a esa altura
     stem_t = (2.18 - attachment_y) / 4.35
 
     attachment_x = 0.08 * np.sin(stem_t * 3.2)
     attachment_z = 0.0
 
     # =========================================
-    # 3. GENERAR LAS DOS HOJAS
+    # 3. FUNCIÓN MATEMÁTICA DE LA SUPERFICIE
+    # =========================================
+
+    def leaf_surface(u, v, side):
+        """
+        Calcula la superficie tridimensional de una hoja.
+
+        u: posición longitudinal [0, 1].
+        v: posición transversal [-1, 1].
+        side: orientación de la hoja (-1 o 1).
+        """
+
+        length = 1.12
+        max_width = 0.285
+
+        # A. Anchura variable.
+        width = max_width * np.sin(np.pi * u) ** 0.82
+
+        # B. Ondulación localizada en los bordes.
+        edge_factor = (
+            1.0
+            + 0.045
+            * np.sin(36 * np.pi * u + side * 0.45)
+            * np.abs(v) ** 8
+        )
+
+        transverse = width * v * edge_factor
+
+        # C. Curvatura longitudinal.
+        center_y = attachment_y - 0.34 * u
+
+        # D. Elevación de la superficie.
+        arch = 0.10 * np.sin(np.pi * u) * (1 - v**2)
+
+        # E. Curvatura transversal de profundidad.
+        camber = (
+            0.12 * np.sin(np.pi * u) * (1 - v**2)
+            - 0.025 * np.sin(np.pi * u) * v**2
+        )
+
+        # F. Ligera inclinación y deformación orgánica.
+        sweep = 0.035 * np.sin(np.pi * u)
+
+        leaf_x = attachment_x + side * (length * u + sweep)
+
+        leaf_y = center_y + transverse + arch
+
+        leaf_z = attachment_z + camber
+
+        return leaf_x, leaf_y, leaf_z
+
+    # =========================================
+    # 4. GENERAR LAS DOS HOJAS
     # =========================================
 
     for side in (-1, 1):
-
-        length = 1.12
 
         # -------------------------------------
         # A. SUPERFICIE DE LA HOJA
         # -------------------------------------
 
-        m = 1250
+        m = 1600
 
         u = rng.uniform(0.015, 0.99, m)
         v = rng.uniform(-1.0, 1.0, m)
 
-        # El ancho aumenta en el centro y
-        # disminuye hacia los extremos.
-        width = 0.26 * np.sin(np.pi * u) ** 0.85
+        leaf_x, leaf_y, leaf_z = leaf_surface(u, v, side)
 
-        # Posición horizontal
-        leaf_x = attachment_x + side * length * u
-
-        # Curvatura vertical
-        center_y = attachment_y - 0.34 * u
-
-        leaf_y = (
-            center_y
-            + width * v
-            + 0.10 * np.sin(np.pi * u) * (1 - v**2)
-        )
-
-        # Curvatura de profundidad
-        leaf_z = (
-            attachment_z
-            + 0.10 * np.sin(np.pi * u) * (1 - v**2)
-        )
-
-        # Color variable según la posición
         for i in range(m):
 
             center_factor = 1.0 - abs(v[i])
 
-            green = 0.48 + 0.30 * center_factor
+            green = (
+                0.43
+                + 0.24 * center_factor
+                + 0.08 * np.sin(np.pi * u[i])
+            )
 
             color = (
                 0.035,
-                green,
-                0.16 + 0.06 * center_factor
+                min(green, 0.85),
+                0.15 + 0.07 * center_factor
             )
 
             add_point(
@@ -166,29 +198,24 @@ def make_stem_and_leaves():
         # B. NERVADURA CENTRAL
         # -------------------------------------
 
-        vein_samples = 120
+        vein_samples = 150
 
-        vein_u = np.linspace(0.02, 0.99, vein_samples)
+        vein_u = np.linspace(0.015, 0.99, vein_samples)
+        vein_v = np.zeros(vein_samples)
 
-        for u_value in vein_u:
+        vein_x, vein_y, vein_z = leaf_surface(
+            vein_u, vein_v, side
+        )
 
-            x_vein = attachment_x + side * length * u_value
-
-            y_vein = attachment_y - 0.34 * u_value
-
-            z_vein = (
-                attachment_z
-                + 0.10 * np.sin(np.pi * u_value)
-                + 0.015
-            )
+        for i in range(vein_samples):
 
             add_point(
-                x_vein,
-                y_vein,
-                z_vein,
+                vein_x[i],
+                vein_y[i],
+                vein_z[i] + 0.018,
                 (0.12, 0.95, 0.32),
                 0.035,
-                0.82 + 0.12 * u_value
+                0.82 + 0.12 * vein_u[i]
             )
 
         # -------------------------------------
@@ -199,51 +226,28 @@ def make_stem_and_leaves():
 
             u_start = 0.16 + vein_number * 0.095
 
-            # Dirección superior e inferior
             for direction in (-1, 1):
 
-                vein_length = 9
+                vein_length = 12
+
+                q = np.linspace(0.0, 1.0, vein_length)
+
+                u_values = u_start + 0.045 * q
+                v_values = direction * 0.75 * q
+
+                sec_x, sec_y, sec_z = leaf_surface(
+                    u_values, v_values, side
+                )
 
                 for j in range(vein_length):
 
-                    q = j / (vein_length - 1)
-
-                    u_value = u_start + 0.045 * q
-
-                    v_value = direction * 0.75 * q
-
-                    local_width = (
-                        0.26
-                        * np.sin(np.pi * u_value) ** 0.85
-                    )
-
-                    x_vein = (
-                        attachment_x
-                        + side * length * u_value
-                    )
-
-                    y_vein = (
-                        attachment_y
-                        - 0.34 * u_value
-                        + local_width * v_value
-                        + 0.10 * np.sin(np.pi * u_value)
-                        * (1 - v_value**2)
-                    )
-
-                    z_vein = (
-                        attachment_z
-                        + 0.10 * np.sin(np.pi * u_value)
-                        * (1 - v_value**2)
-                        + 0.012
-                    )
-
                     add_point(
-                        x_vein,
-                        y_vein,
-                        z_vein,
+                        sec_x[j],
+                        sec_y[j],
+                        sec_z[j] + 0.014,
                         (0.08, 0.76, 0.24),
                         0.019,
-                        0.84 + 0.10 * u_value
+                        0.84 + 0.10 * u_values[j]
                     )
 
 
