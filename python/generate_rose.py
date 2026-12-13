@@ -227,7 +227,7 @@ def make_stem_and_leaves() -> None:
         # B. NERVADURA CENTRAL
         # -------------------------------------
 
-        vein_samples = 150
+        vein_samples = 180
 
         vein_u = np.linspace(0.015, 0.99, vein_samples)
         vein_v = np.zeros(vein_samples)
@@ -241,41 +241,77 @@ def make_stem_and_leaves() -> None:
             add_point(
                 vein_x[i],
                 vein_y[i],
-                vein_z[i] + 0.018,
-                (0.12, 0.95, 0.32),
-                0.035,
+                vein_z[i] + 0.022,
+                (0.12, 0.98, 0.35),
+                0.038,
                 0.82 + 0.12 * vein_u[i]
             )
 
+
         # -------------------------------------
         # C. NERVADURAS SECUNDARIAS
+        # CURVAS CUADRATICAS DE BEZIER
         # -------------------------------------
 
         for vein_number in range(8):
 
+            # Posición inicial de cada ramificación.
             u_start = 0.16 + vein_number * 0.095
 
             for direction in (-1, 1):
 
-                vein_length = 12
+                # Puntos de control en coordenadas (u, v).
+                P0 = np.array([u_start, 0.0])
+
+                P1 = np.array([
+                    u_start + 0.018,
+                    direction * 0.30
+                ])
+
+                P2 = np.array([
+                    u_start + 0.055,
+                    direction * 0.78
+                ])
+
+                # Resolución de la curva.
+                vein_length = 18
 
                 q = np.linspace(0.0, 1.0, vein_length)
 
-                u_values = u_start + 0.045 * q
-                v_values = direction * 0.75 * q
+                # Curva cuadrática de Bézier.
+                one_minus_q = 1.0 - q
 
-                sec_x, sec_y, sec_z = leaf_surface(
-                    u_values, v_values, side
+                curve = (
+                    one_minus_q[:, None]**2 * P0
+                    + 2 * one_minus_q[:, None] * q[:, None] * P1
+                    + q[:, None]**2 * P2
                 )
 
+                u_values = curve[:, 0]
+                v_values = curve[:, 1]
+
+                # Convertir coordenadas paramétricas a 3D.
+                sec_x, sec_y, sec_z = leaf_surface(
+                    u_values,
+                    v_values,
+                    side
+                )
+
+                # Añadir las partículas de la nervadura.
                 for j in range(vein_length):
+
+                    intensity = 0.72 + 0.18 * q[j]
 
                     add_point(
                         sec_x[j],
                         sec_y[j],
-                        sec_z[j] + 0.014,
-                        (0.08, 0.76, 0.24),
-                        0.019,
+                        sec_z[j] + 0.017,
+                        (
+                            0.07,
+                            intensity,
+                            0.23
+                        ),
+                        0.022,
                         0.84 + 0.10 * u_values[j]
                     )
 
