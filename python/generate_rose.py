@@ -61,9 +61,8 @@ def make_center() -> None:
 
 
 
-
 def make_stem_and_leaves() -> None:
-    """Genera un tallo curvo y dos hojas con superficie paramétrica."""
+    """Genera un tallo curvo y dos hojas con superficie paramétrica 3D."""
 
     # =========================================
     # 1. GENERAR EL TALLO
@@ -116,10 +115,10 @@ def make_stem_and_leaves() -> None:
         length = 1.12
         max_width = 0.285
 
-        # A. Anchura variable.
+        # Anchura variable.
         width = max_width * np.sin(np.pi * u) ** 0.82
 
-        # B. Ondulación localizada en los bordes.
+        # Ondulación localizada en los bordes.
         edge_factor = (
             1.0
             + 0.045
@@ -129,26 +128,56 @@ def make_stem_and_leaves() -> None:
 
         transverse = width * v * edge_factor
 
-        # C. Curvatura longitudinal.
+        # Curvatura vertical.
         center_y = attachment_y - 0.34 * u
 
-        # D. Elevación de la superficie.
-        arch = 0.10 * np.sin(np.pi * u) * (1 - v**2)
+        arch = (
+            0.10
+            * np.sin(np.pi * u)
+            * (1 - v**2)
+        )
 
-        # E. Curvatura transversal de profundidad.
+        # Curvatura de profundidad.
         camber = (
             0.12 * np.sin(np.pi * u) * (1 - v**2)
             - 0.025 * np.sin(np.pi * u) * v**2
         )
 
-        # F. Ligera inclinación y deformación orgánica.
         sweep = 0.035 * np.sin(np.pi * u)
 
-        leaf_x = attachment_x + side * (length * u + sweep)
+        # Coordenadas locales.
+        dx = side * (length * u + sweep)
+        dy = center_y - attachment_y + transverse + arch
+        dz = camber
 
-        leaf_y = center_y + transverse + arch
+        # =====================================
+        # ROTACIÓN HORIZONTAL: EJE Y
+        # =====================================
 
-        leaf_z = attachment_z + camber
+        yaw = np.deg2rad(25.0 if side == 1 else 8.0)
+
+        cos_yaw = np.cos(yaw)
+        sin_yaw = np.sin(yaw)
+
+        x_rotated = dx * cos_yaw + dz * sin_yaw
+        z_rotated = -dx * sin_yaw + dz * cos_yaw
+
+        # =====================================
+        # INCLINACIÓN VERTICAL: EJE X
+        # =====================================
+
+        pitch = np.deg2rad(7.0 if side == 1 else -4.0)
+
+        cos_pitch = np.cos(pitch)
+        sin_pitch = np.sin(pitch)
+
+        y_rotated = dy * cos_pitch - z_rotated * sin_pitch
+        z_final = dy * sin_pitch + z_rotated * cos_pitch
+
+        # Coordenadas finales.
+        leaf_x = attachment_x + x_rotated
+        leaf_y = attachment_y + y_rotated
+        leaf_z = attachment_z + z_final
 
         return leaf_x, leaf_y, leaf_z
 
@@ -249,7 +278,6 @@ def make_stem_and_leaves() -> None:
                         0.019,
                         0.84 + 0.10 * u_values[j]
                     )
-
 
 
 def make_ambient_stars() -> None:
