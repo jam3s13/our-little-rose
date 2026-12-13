@@ -1,0 +1,12 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #05030a; color: #fff; font-family: Georgia, 'Times New Roman', serif; }
+#app { position: relative; width: 100%; height: 100%; min-height: 520px; background: radial-gradient(ellipse at 50% 43%, #21091d 0%, #0b0612 42%, #030207 100%); }
+#rose-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.message { position: absolute; top: 6%; left: 50%; width: min(92%, 560px); transform: translateX(-50%); text-align: center; pointer-events: none; text-shadow: 0 2px 18px #000; }
+.eyebrow { color: #f6a9cb; letter-spacing: .28em; font: 10px/1.5 Arial, sans-serif; }
+h1 { margin: 8px 0; font-size: clamp(30px, 6vw, 54px); font-weight: 400; }
+.subtitle { margin: 0; color: #e8cbd9; font-size: clamp(13px, 2.4vw, 17px); }
+button { pointer-events: auto; margin-top: 20px; border: 1px solid #f6a9cb88; border-radius: 999px; padding: 10px 20px; color: #ffeaf3; background: #8f285566; backdrop-filter: blur(8px); cursor: pointer; font: 12px Arial, sans-serif; }
+button:hover { background: #b63a746e; }
+.hint { position: absolute; bottom: 18px; left: 0; right: 0; text-align: center; color: #bca6ba; font: 11px Arial, sans-serif; pointer-events: none; }
+@media (max-width: 600px) { .message { top: 4%; } .eyebrow { letter-spacing: .18em; } .hint { bottom: 12px; } }
