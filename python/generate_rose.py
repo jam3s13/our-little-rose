@@ -21,30 +21,258 @@ def add_point(x: float, y: float, z: float, color: tuple[float, float, float], s
     reveal.append(float(np.clip(progress, 0.0, 1.0)))
 
 
+
+
 def make_petals() -> None:
-    """Construye pétalos superpuestos usando coordenadas polares."""
-    layers = [(9, 0.08, 0.92, 0.46), (11, 0.20, 1.05, 0.39), (13, 0.31, 1.16, 0.33)]
-    for layer_index, (count, base_radius, length, half_width) in enumerate(layers):
+    """Genera pétalos individuales con volumen, curvatura y bordes orgánicos."""
+
+    # count, base_radius, length, half_width, height, opening
+    layers = [
+        # count, radius, length, width, height, opening
+        (9,  0.08, 0.82, 0.39,  0.16, 0.30),
+        (11, 0.18, 1.02, 0.40,  0.02, 0.58),
+        (13, 0.32, 1.14, 0.35, -0.12, 0.88),
+    ]
+
+    interior_samples = 528
+    edge_samples = 46
+
+    for layer_index, (
+        count,
+        base_radius,
+        length,
+        half_width,
+        layer_height,
+        opening
+    ) in enumerate(layers):
+
         for petal_index in range(count):
-            angle0 = 2 * np.pi * petal_index / count + layer_index * 0.19
-            samples = 620
-            u = rng.random(samples) ** 0.72
-            v = rng.uniform(-1.0, 1.0, samples)
-            radial = base_radius + length * u
-            width_factor = np.sin(np.pi * np.clip(u, 0.0, 1.0)) ** 0.72
-            angle = angle0 + v * half_width * width_factor
-            radius = radial + 0.035 * np.sin(5 * angle + layer_index)
-            x = radius * np.cos(angle)
-            z = radius * np.sin(angle)
-            # Curvatura: los bordes se elevan y la punta cae suavemente.
-            y = 2.25 + 0.20 * np.sin(np.pi * u) + 0.13 * u**2 + 0.13 * v**2
-            y += 0.035 * np.sin(angle * 3 + u * 8)
-            shade = rng.uniform(-0.07, 0.07, samples)
-            base = np.array([0.95, 0.055, 0.34]) if layer_index < 2 else np.array([1.0, 0.12, 0.43])
-            rgb = np.clip(base + shade[:, None] * np.array([1.0, 0.55, 0.8]), 0.0, 1.0)
-            for k in range(samples):
-                progress = 0.12 + 0.64 * (u[k] * 0.65 + layer_index * 0.12) + rng.uniform(0, 0.12)
-                add_point(x[k], y[k], z[k], tuple(rgb[k]), rng.uniform(0.025, 0.052), progress)
+
+            # =====================================
+            # A. IDENTIDAD INDIVIDUAL DEL PÉTALO
+            # =====================================
+            # Desfase angular entre capas para mejorar la superposición.
+            angle_step = 2.0 * np.pi / count
+
+            layer_rotation = angle_step * 0.50 * layer_index
+
+            # Variación individual moderada.
+            natural_variation = rng.uniform(-0.045, 0.045)
+
+            angle0 = (
+                petal_index * angle_step
+                + layer_rotation
+                + natural_variation
+            )
+
+            phase = rng.uniform(0.0, 2.0 * np.pi)
+            individual_length = length * rng.uniform(0.94, 1.06)
+            individual_width = half_width * rng.uniform(0.94, 1.06)
+
+            # =====================================
+            # B. SUPERFICIE PARAMÉTRICA
+            # =====================================
+
+            def petal_surface(u, v):
+
+                # Apertura longitudinal del pétalo.
+                width_factor = (
+                    np.sin(np.pi * u) ** 0.78
+                )
+
+                # Anchura transversal.
+                lateral = (
+                    individual_width
+                    * width_factor
+                    * v
+                )
+
+                # Ondulación natural de los bordes.
+                edge_wave = (
+                    0.018 * np.sin(2.0 * np.pi * 3.0 * u + phase)
+                    + 0.009 * np.sin(2.0 * np.pi * 7.0 * u + phase)
+                )
+
+                lateral += (
+                    edge_wave
+                    * np.abs(v) ** 5
+                    * opening
+                )
+
+                # Longitud radial.
+                radial = (
+                    base_radius
+                    + individual_length * u
+                )
+
+                # Coordenadas horizontales locales.
+                local_x = radial
+                local_z = lateral
+
+                # Rotación alrededor del centro de la rosa.
+                x = (
+                    local_x * np.cos(angle0)
+                    - local_z * np.sin(angle0)
+                )
+
+                z = (
+                    local_x * np.sin(angle0)
+                    + local_z * np.cos(angle0)
+                )
+
+                # =================================
+                # C. CURVATURA VERTICAL
+                # =================================
+
+                longitudinal_arch = (
+                    0.28 * np.sin(np.pi * u)
+                )
+
+                central_cup = (
+                    0.16
+                    * np.sin(np.pi * u)
+                    * (1.0 - v**2)
+                )
+
+                edge_drop = (
+                    0.18
+                    * np.sin(np.pi * u)
+                    * np.abs(v)**2
+                )
+
+                edge_curl = (
+                    0.035
+                    * np.sin(2.0 * np.pi * u + phase)
+                    * np.abs(v)**3
+                    * opening
+                )
+
+                y = (
+                    2.25
+                    + layer_height
+                    + longitudinal_arch
+                    + central_cup
+                    - edge_drop
+                    + edge_curl
+                    + 0.11 * u**2
+                )
+
+                # =================================
+                # D. CURVATURA DE PROFUNDIDAD
+                # =================================
+
+                depth_camber = (
+                    0.13
+                    * np.sin(np.pi * u)
+                    * (1.0 - v**2)
+                    - 0.035
+                    * np.sin(np.pi * u)
+                    * v**2
+                )
+
+                depth_wave = (
+                    0.025
+                    * np.sin(2.0 * np.pi * u + phase)
+                    * np.abs(v)**3
+                    * opening
+                )
+
+                z += depth_camber + depth_wave
+
+                return x, y, z
+
+            # =====================================
+            # E. PARTÍCULAS DEL INTERIOR
+            # =====================================
+
+            u = rng.random(interior_samples) ** 0.78
+            v = rng.uniform(-1.0, 1.0, interior_samples)
+
+            x, y, z = petal_surface(u, v)
+
+            shade = rng.uniform(
+                -0.055,
+                0.055,
+                interior_samples
+            )
+
+            base_color = np.array(
+                [0.96, 0.055, 0.34]
+                if layer_index < 2
+                else [1.0, 0.10, 0.40]
+            )
+
+            rgb = np.clip(
+                base_color
+                + shade[:, None] * np.array([1.0, 0.65, 0.85]),
+                0.0,
+                1.0
+            )
+
+            for k in range(interior_samples):
+
+                # Aparición progresiva desde el interior
+                # hacia las capas exteriores.
+                progress = (
+                    0.12
+                    + 0.64 * (
+                        u[k] * 0.65
+                        + layer_index * 0.12
+                    )
+                    + rng.uniform(0.0, 0.12)
+                )
+
+                add_point(
+                    x[k],
+                    y[k],
+                    z[k],
+                    tuple(rgb[k]),
+                    rng.uniform(0.025, 0.052),
+                    progress
+                )
+
+            # =====================================
+            # F. CONTORNOS DE LOS PÉTALOS
+            # =====================================
+
+            edge_u = np.linspace(
+                0.025,
+                0.975,
+                edge_samples
+            )
+
+            for edge_side in (-1, 1):
+
+                edge_v = np.full(
+                    edge_samples,
+                    edge_side * 0.985
+                )
+
+                edge_x, edge_y, edge_z = petal_surface(
+                    edge_u,
+                    edge_v
+                )
+
+                for k in range(edge_samples):
+
+                    glow = (
+                        0.18
+                        + 0.20 * np.sin(np.pi * edge_u[k])
+                    )
+
+                    add_point(
+                        edge_x[k],
+                        edge_y[k],
+                        edge_z[k],
+                        (
+                            1.0,
+                            0.18 + glow,
+                            0.48 + glow * 0.35
+                        ),
+                        0.030,
+                        0.76 + 0.12 * edge_u[k]
+                    )
+
 
 
 def make_center() -> None:
@@ -92,12 +320,8 @@ def make_stem_and_leaves() -> None:
     # 2. PUNTO DE NACIMIENTO DE LAS HOJAS
     # =========================================
 
-    attachment_y = 0.72
-
-    stem_t = (2.18 - attachment_y) / 4.35
-
-    attachment_x = 0.08 * np.sin(stem_t * 3.2)
-    attachment_z = 0.0
+    # Los anclajes se asignan individualmente dentro del bucle de hojas.
+    # side=1: hoja superior; side=-1: hoja inferior.
 
     # =========================================
     # 3. FUNCIÓN MATEMÁTICA DE LA SUPERFICIE
@@ -177,7 +401,7 @@ def make_stem_and_leaves() -> None:
         z_final = dy * sin_pitch + z_rotated * cos_pitch
 
         # Coordenadas finales.
-        leaf_x = attachment_x + x_rotated
+        leaf_x = leaf_attachment_x + x_rotated
         leaf_y = attachment_y + y_rotated
         leaf_z = attachment_z + z_final
 
@@ -271,6 +495,87 @@ def make_stem_and_leaves() -> None:
     # =========================================
 
     for side in (-1, 1):
+
+        # -------------------------------------
+        # 4A. ANCLAJE INDEPENDIENTE POR HOJA
+        # -------------------------------------
+
+        attachment_y = 0.88 if side == 1 else 0.48
+        stem_t = (2.18 - attachment_y) / 4.35
+        attachment_x = 0.08 * np.sin(stem_t * 3.2)
+        # Separación longitudinal para hacer visible el nacimiento de la hoja.
+        # El desplazamiento conserva la orientación de cada hoja.
+        PETIOLE_EXTENSION = 0.12
+        leaf_attachment_x = attachment_x + side * PETIOLE_EXTENSION
+        attachment_z = 0.0
+
+        # -------------------------------------
+        # 4B. PECÍOLO CURVO CON TRANSICIÓN DE GROSOR
+        # -------------------------------------
+
+        # El punto inicial queda sobre la superficie aproximada del tallo.
+        stem_dx_dt = 0.256 * np.cos(stem_t * 3.2)
+        stem_dy_dt = -4.35
+        tangent_norm = np.hypot(stem_dx_dt, stem_dy_dt)
+        normal_x = -stem_dy_dt / tangent_norm
+        normal_y = stem_dx_dt / tangent_norm
+
+        P0 = np.array([
+            attachment_x + side * normal_x * 0.034,
+            attachment_y + normal_y * 0.034,
+            0.012
+        ])
+
+        # El pecíolo termina exactamente sobre la superficie
+        # desplazada donde comienza la nervadura central.
+        P3_values = leaf_surface_offset(
+            0.015,
+            0.0,
+            side,
+            0.022
+        )
+
+        P3 = np.array([float(value) for value in P3_values])
+
+        
+        direction = P3 - P0
+
+        # Puntos de control: curva orgánica con salida visible del tallo.
+        P1 = P0 + direction * 0.32
+        P1[2] += 0.055
+
+        P2 = P0 + direction * 0.76
+        P2[2] += 0.030
+
+        # Mayor continuidad visual en la curva.
+        petiole_samples = 110
+        petiole_s = np.linspace(0.0, 1.0, petiole_samples)
+        one_minus_s = 1.0 - petiole_s
+
+        petiole_curve = (
+            one_minus_s[:, None] ** 3 * P0
+            + 3 * one_minus_s[:, None] ** 2 * petiole_s[:, None] * P1
+            + 3 * one_minus_s[:, None] * petiole_s[:, None] ** 2 * P2
+            + petiole_s[:, None] ** 3 * P3
+        )
+
+        for j, point in enumerate(petiole_curve):
+
+            s = petiole_s[j]
+            smooth_s = s**2 * (3.0 - 2.0 * s)
+
+            # Grosor progresivamente menor hacia la hoja.
+            petiole_radius = 0.036 * (1.0 - smooth_s) + 0.018 * smooth_s
+
+            add_point(
+                point[0],
+                point[1],
+                point[2],
+                (0.055, 0.80 + 0.10 * smooth_s, 0.22),
+                petiole_radius,
+                0.74 + 0.10 * s
+            )
+
 
         # -------------------------------------
         # A. SUPERFICIE DE LA HOJA
